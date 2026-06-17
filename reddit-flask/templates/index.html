@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Reddit Interaction Graph – App 1</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="top-nav">
+    <div class="nav-left">
+      <span class="brand">Reddit Mental Health Networks</span>
+    </div>
+    <div class="nav-right">
+      <a href="/">App 1: Interaction Graph</a>
+      <a href="/correlation">App 2: Portfolio Similarity</a>
+    </div>
+  </nav>
+
+  <main class="page">
+
+    <!--Load posts-->
+    <section class="card" id="section-load-posts">
+      <h2>1. Select subreddits & load recent posts</h2>
+
+      <p class="muted">
+        Choose one or more mental-health–related subreddits and load recent posts
+        (last 30 days).
+      </p>
+
+      <div class="row">
+        <label class="field">
+          Subreddits (comma-separated)
+          <input id="subreddits-input" type="text"
+                 value="depression,anxiety,relationships,therapy,mentalhealth,offmychest,needafriend"
+                 autocomplete="off">
+        </label>
+
+        <label class="field">
+          Posts per subreddit
+          <input id="posts-per-sub-input" type="number" value="30" min="5" max="100">
+        </label>
+
+        <button class="btn primary" id="btn-load-posts">Load posts</button>
+        <span id="load-posts-status" class="status-text"></span>
+      </div>
+
+      <div id="posts-summary" class="metric-row hidden">
+        <div class="metric">
+          <div class="metric-label">Total posts loaded</div>
+          <div class="metric-value" id="posts-count">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Subreddits</div>
+          <div class="metric-value" id="posts-subs-count">–</div>
+        </div>
+      </div>
+
+      <div id="posts-table-wrapper" class="table-wrapper hidden">
+        <table class="table small">
+          <thead>
+            <tr>
+              <th>Subreddit</th>
+              <th>Title</th>
+              <th>Author</th>
+              <th>Comments</th>
+              <!--Render created_utc as mm/dd/yyyy HH:MM (24h) in JS-->
+              <th>Created (UTC mm/dd/yyyy 24h)</th>
+            </tr>
+          </thead>
+          <tbody id="posts-table-body">
+            <!--filled by JS-->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!--Build interaction network-->
+    <section class="card" id="section-build-network">
+      <h2>2. Build user–user interaction network</h2>
+
+      <p class="muted">
+        From the loaded posts, construct a network where each node is a user and
+        each edge connects two users who replied to each other in a comment thread.
+        Edge weight is the number of interactions between that pair.
+      </p>
+
+      <details class="advanced">
+        <summary>Advanced options</summary>
+        <div class="row">
+          <label class="field">
+            Max posts to use
+            <input id="max-posts-input" type="number" value="60" min="10" max="200">
+          </label>
+
+          <label class="field">
+            Minimum comments per post
+            <input id="min-comments-input" type="number" value="5" min="0" max="100">
+          </label>
+        </div>
+      </details>
+
+      <div class="row">
+        <button class="btn primary" id="btn-build-network" disabled>Build network</button>
+        <span id="build-network-status" class="status-text"></span>
+      </div>
+
+      <div id="network-summary" class="metric-row hidden">
+        <div class="metric">
+          <div class="metric-label">Posts processed</div>
+          <div class="metric-value" id="metric-posts-processed">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Comments kept</div>
+          <div class="metric-value" id="metric-comments-kept">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Unique users</div>
+          <div class="metric-value" id="metric-users">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">User pairs (edges)</div>
+          <div class="metric-value" id="metric-pairs">–</div>
+        </div>
+      </div>
+
+      <div id="top-pairs-wrapper" class="table-wrapper hidden">
+        <h3>Top interaction pairs</h3>
+        <table class="table small">
+          <thead>
+            <tr>
+              <th>User A</th>
+              <th>User B</th>
+              <th>Interaction count</th>
+            </tr>
+          </thead>
+          <tbody id="top-pairs-body">
+            <!--filled by JS-->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!--Graph structure-->
+    <section class="card" id="section-graph">
+      <h2>3. Explore graph structure</h2>
+
+      <p class="muted">
+        Analyze the interaction graph: how many users are connected, how dense is
+        the network, and which users sit on many shortest paths (potential “bridges”).
+      </p>
+
+      <div class="row">
+        <button class="btn" id="btn-analyze-graph" disabled>Analyze network</button>
+        <button class="btn" id="btn-download-nodes" disabled>Download nodes.csv</button>
+        <button class="btn" id="btn-download-edges" disabled>Download edges.csv</button>
+        <span id="graph-status" class="status-text"></span>
+      </div>
+
+      <div id="graph-summary" class="metric-row hidden">
+        <div class="metric">
+          <div class="metric-label">Nodes (users)</div>
+          <div class="metric-value" id="metric-nodes">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Edges (pairs)</div>
+          <div class="metric-value" id="metric-edges">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Components</div>
+          <div class="metric-value" id="metric-components">–</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Largest component size</div>
+          <div class="metric-value" id="metric-largest-component">–</div>
+        </div>
+      </div>
+
+      <div id="graph-bridges" class="table-wrapper hidden">
+        <h3>Bridge-like edges (low neighborhood overlap)</h3>
+        <table class="table small">
+          <thead>
+            <tr>
+              <th>User A</th>
+              <th>User B</th>
+              <th>Interactions</th>
+              <th>Local overlap</th>
+            </tr>
+          </thead>
+          <tbody id="bridges-body">
+            <!--filled by JS-->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="graph-centrality" class="table-wrapper hidden">
+        <h3>Top betweenness-centrality users</h3>
+        <table class="table small">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Betweenness</th>
+            </tr>
+          </thead>
+          <tbody id="centrality-body">
+            <!--filled by JS-->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="{{ url_for('static', filename='app1.js') }}"></script>
+</body>
+</html>
